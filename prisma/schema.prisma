@@ -1,0 +1,152 @@
+// ---------------------------------------------------------------------------
+// Society Maintenance Tracker — database schema
+//
+// Read this file top to bottom like a set of tables in a spreadsheet.
+// Each `model` becomes one table. Each field becomes one column.
+// A field whose type is another model (e.g. `resident User`) is NOT a column —
+// it is a *relation*, and Prisma uses the accompanying `residentId` column
+// (the foreign key) to look the other row up.
+// ---------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")   // pooled — used by the running app
+  directUrl = env("DIRECT_URL")     // direct — used by `prisma migrate`
+}
+
+// --- Enums: a column that may only hold one of a fixed set of values. -------
+// Postgres enforces this. A typo like "resolvd" is rejected by the database,
+// not just by our code. This is the cheapest correctness guarantee available.
+
+enum Role {
+  RESIDENT
+  ADMIN
+}
+
+enum Category {
+  PLUMBING
+  ELECTRICAL
+  LIFT
+  HOUSEKEEPING
+  SECURITY
+  PARKING
+  COMMON_AREA
+  OTHER
+}
+
+enum Status {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+// --- Users -----------------------------------------------------------------
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique          // @unique => Postgres refuses duplicates
+  passwordHash String                    // never the password itself
+  name         String
+  flatNumber   String?                   // "?" means the column allows NULL
+  role         Role     @default(RESIDENT)
+  createdAt    DateTime @default(now())
+
+  // Back-relations. These are virtual: no column is created for them.
+  complaints    Complaint[]      // complaints this user raised
+  events        ComplaintEvent[] // audit rows this user caused
+  notices       Notice[]         // notices this user posted
+
+  @@index([role])
+}
+
+// --- Complaints ------------------------------------------------------------
+
+model Complaint {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  category    Category
+  status      Status   @default(OPEN)
+  priority    Priority @default(MEDIUM)
+  photoUrl    String?  // we store the URL, never the image bytes
+  photoId     String?  // Cloudinary public_id, so the file can be deleted later
+
+  // Foreign key: this String must match some User.id, or Postgres rejects the
+  // insert. That is what stops a complaint from pointing at a resident who
+  // does not exist. onDelete: Cascade => deleting a user deletes their rows.
+  residentId String
+  resident   User   @relation(fields: [residentId], references: [id], onDelete: Cascade)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  resolvedAt DateTime?              // set once, when status becomes RESOLVED
+
+  // Overdue bookkeeping. `isOverdue` is a *cache* of a derived fact; the
+  // source of truth is (now - createdAt) > threshold. See lib/overdue.ts.
+  overdueNotifiedAt DateTime?
+
+  events ComplaintEvent[]
+
+  // Indexes make the admin filters fast. Without them Postgres reads every
+  // row on every filter; with them it jumps straight to the matching rows.
+  @@index([status, createdAt])
+  @@index([residentId, createdAt])
+  @@index([category])
+  @@index([priority])
+}
+
+// --- Audit history ---------------------------------------------------------
+// One row per change, appended forever. Nothing here is ever UPDATEd or
+// DELETEd by the application. `Complaint.status` tells you where a complaint
+// is now; this table tells you how it got there and who moved it.
+
+model ComplaintEvent {
+  id          String  @id @default(cuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+
+  actorId String?  // nullable so system-generated events can have no human
+  actor   User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  type       String   // "CREATED" | "STATUS_CHANGED" | "PRIORITY_CHANGED" | "OVERDUE_FLAGGED"
+  fromStatus Status?
+  toStatus   Status?
+  note       String?
+  createdAt  DateTime @default(now())
+
+  @@index([complaintId, createdAt])
+}
+
+// --- Notice board ----------------------------------------------------------
+
+model Notice {
+  id          String   @id @default(cuid())
+  title       String
+  body        String
+  isImportant Boolean  @default(false)   // pinned to the top, and emailed out
+  authorId    String
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@index([isImportant, createdAt])
+}
+
+// --- Settings --------------------------------------------------------------
+// A tiny key/value table. Using a table instead of an env var means the admin
+// can change the overdue threshold from the UI without a redeploy.
+
+model Setting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}

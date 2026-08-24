@@ -1,0 +1,36 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+  }
+  /* Keyboard users must always be able to see where they are. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-ink ring-offset-2 ring-offset-paper;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Small uppercase label used above sections and on data fields. */
+  .eyebrow {
+    @apply font-mono text-[10px] uppercase tracking-eyebrow text-concrete;
+  }
+  .hazard-edge {
+    @apply relative overflow-hidden;
+  }
+  .hazard-edge::before {
+    content: "";
+    @apply absolute left-0 top-0 h-full w-[6px] bg-hazard;
+  }
+}
