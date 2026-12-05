@@ -1,5 +1,7 @@
 # Society Maintenance Tracker
 
+![Next.js](https://img.shields.io/badge/Next.js-App%20Router-black?logo=nextdotjs) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma-4169E1?logo=postgresql&logoColor=white) ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 Residents raise maintenance complaints with photos and follow them to close.
 The committee works a prioritised queue, flags what's gone stale, and posts
 notices. Every status change is written to an append-only history, and the
@@ -13,7 +15,7 @@ Recharts, Cloudinary and Resend.
 ## Quick start
 
 ```bash
-git clone <your-repo> society-maintenance-tracker
+git clone https://github.com/kartikeykhanna/society-maintenance-tracker.git
 cd society-maintenance-tracker
 npm run setup
 ```
@@ -173,3 +175,7 @@ invalid value is rejected by the database, not just by application code.
 | `npm run setup` | Fresh clone to running app, in one command |
 | `npm run preflight` | Validate `.env` and the database connection, with specific fixes |
 | `bash scripts/push-env-to-vercel.sh` | Copy every `.env` value into Vercel instead of typing them |
+
+## License
+
+[MIT](LICENSE)
